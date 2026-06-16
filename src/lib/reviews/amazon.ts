@@ -50,6 +50,24 @@ function ratingFromText(value: string) {
   return match ? Number(match[1]) : null;
 }
 
+function textFromFirst(item: cheerio.Cheerio<unknown>, selectors: string[]) {
+  for (const selector of selectors) {
+    const value = compactText(item.find(selector).first().text());
+
+    if (value) {
+      return value;
+    }
+  }
+
+  return "";
+}
+
+function cleanReviewTitle(value: string) {
+  return value
+    .replace(/^[0-5](?:\.\d)?\s+out of\s+[0-5]\s+stars\s*/i, "")
+    .trim();
+}
+
 function stableReviewId(product: ReviewProduct, parts: string[]) {
   return crypto
     .createHash("sha256")
@@ -95,12 +113,23 @@ export async function fetchAmazonReviews(
     .toArray()
     .map((element) => {
       const item = $(element);
-      const title = compactText(
-        item.find('[data-hook="review-title"], .review-title').first().text(),
-      );
-      const body = compactText(
-        item.find('[data-hook="review-body"], .review-text').first().text(),
-      );
+      const rawTitle = textFromFirst(item, [
+        '[data-hook="review-title"]',
+        '[data-hook="reviewTitle"]',
+        ".review-title",
+      ]);
+      const title = cleanReviewTitle(rawTitle);
+      const body =
+        textFromFirst(item, [
+          '[data-hook="review-body"]',
+          '[data-hook="reviewRichContentContainer"]',
+          '[data-hook="review-collapsed"]',
+          '[data-hook="review-expanded"]',
+          '[data-hook="reviewText"]',
+          '[data-hook="reviewTextContainer"]',
+          ".review-text",
+          ".reviewText",
+        ]) || title;
       const author =
         compactText(
           item.find(".a-profile-name, .review-byline").first().text(),
