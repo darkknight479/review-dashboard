@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { getPool } from "../src/lib/db";
 import { syncReviews } from "../src/lib/reviews/sync";
 
