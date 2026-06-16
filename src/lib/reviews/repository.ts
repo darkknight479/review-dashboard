@@ -91,3 +91,43 @@ export async function markProductSynced(productId: string) {
     productId,
   ]);
 }
+
+export type ReviewListItem = {
+  id: string;
+  rating: string;
+  title: string | null;
+  body: string;
+  author: string;
+  review_date: string;
+  source: string;
+  review_url: string | null;
+  product_name: string;
+  product_url: string;
+  fetched_at: string;
+};
+
+export async function getLatestReviews(limit = 20) {
+  const result = await query<ReviewListItem>(
+    `
+      SELECT
+        reviews.id::text,
+        reviews.rating::text,
+        reviews.title,
+        reviews.body,
+        reviews.author,
+        reviews.review_date::text,
+        reviews.source,
+        reviews.review_url,
+        products.name AS product_name,
+        products.url AS product_url,
+        reviews.fetched_at::text
+      FROM reviews
+      JOIN products ON products.id = reviews.product_id
+      ORDER BY reviews.review_date DESC, reviews.id DESC
+      LIMIT $1
+    `,
+    [limit],
+  );
+
+  return result.rows;
+}
