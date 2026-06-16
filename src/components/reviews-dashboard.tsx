@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertCircle,
   CalendarDays,
   ExternalLink,
+  Search,
+  SlidersHorizontal,
   RefreshCw,
   Star,
+  X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,6 +67,9 @@ export function ReviewsDashboard() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastLoadedAt, setLastLoadedAt] = useState<Date | null>(null);
+  const [minRating, setMinRating] = useState("all");
+  const [source, setSource] = useState("all");
+  const [search, setSearch] = useState("");
 
   const averageRating = useMemo(() => {
     if (!reviews.length) {
@@ -74,11 +80,28 @@ export function ReviewsDashboard() {
     return (total / reviews.length).toFixed(1);
   }, [reviews]);
 
-  async function loadReviews() {
+  const hasActiveFilters =
+    minRating !== "all" || source !== "all" || Boolean(search.trim());
+
+  const loadReviews = useCallback(async () => {
     setError(null);
 
     try {
-      const response = await fetch("/api/reviews?limit=20", {
+      const params = new URLSearchParams({ limit: "20" });
+
+      if (minRating !== "all") {
+        params.set("minRating", minRating);
+      }
+
+      if (source !== "all") {
+        params.set("source", source);
+      }
+
+      if (search.trim()) {
+        params.set("search", search.trim());
+      }
+
+      const response = await fetch(`/api/reviews?${params.toString()}`, {
         cache: "no-store",
       });
       const payload = (await response.json()) as ApiResponse;
@@ -94,7 +117,7 @@ export function ReviewsDashboard() {
     } finally {
       setIsLoading(false);
     }
-  }
+  }, [minRating, source, search]);
 
   async function syncReviews() {
     setIsSyncing(true);
@@ -106,7 +129,7 @@ export function ReviewsDashboard() {
         headers: {
           "content-type": "application/json",
         },
-        body: JSON.stringify({ force: true }),
+        body: JSON.stringify({ force: false }),
       });
       const payload = await response.json();
 
@@ -122,9 +145,15 @@ export function ReviewsDashboard() {
     }
   }
 
+  function clearFilters() {
+    setMinRating("all");
+    setSource("all");
+    setSearch("");
+  }
+
   useEffect(() => {
     void Promise.resolve().then(loadReviews);
-  }, []);
+  }, [loadReviews]);
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-950">
@@ -182,6 +211,63 @@ export function ReviewsDashboard() {
               </div>
             </CardContent>
           </Card>
+        </section>
+
+        <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="grid gap-3 lg:grid-cols-[1fr_180px_180px_auto] lg:items-end">
+            <label className="space-y-1.5">
+              <span className="flex items-center gap-2 text-xs font-medium uppercase text-slate-500">
+                <Search className="size-3.5" />
+                Search
+              </span>
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Title, body, author, or product"
+                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none transition-colors placeholder:text-slate-400 focus:border-cyan-600"
+              />
+            </label>
+            <label className="space-y-1.5">
+              <span className="flex items-center gap-2 text-xs font-medium uppercase text-slate-500">
+                <Star className="size-3.5" />
+                Minimum rating
+              </span>
+              <select
+                value={minRating}
+                onChange={(event) => setMinRating(event.target.value)}
+                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none transition-colors focus:border-cyan-600"
+              >
+                <option value="all">All ratings</option>
+                <option value="5">5 stars</option>
+                <option value="4">4+ stars</option>
+                <option value="3">3+ stars</option>
+                <option value="2">2+ stars</option>
+                <option value="1">1+ stars</option>
+              </select>
+            </label>
+            <label className="space-y-1.5">
+              <span className="flex items-center gap-2 text-xs font-medium uppercase text-slate-500">
+                <SlidersHorizontal className="size-3.5" />
+                Source
+              </span>
+              <select
+                value={source}
+                onChange={(event) => setSource(event.target.value)}
+                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none transition-colors focus:border-cyan-600"
+              >
+                <option value="all">All sources</option>
+                <option value="amazon_in">Amazon India</option>
+              </select>
+            </label>
+            <Button
+              variant="outline"
+              onClick={clearFilters}
+              disabled={!hasActiveFilters}
+            >
+              <X />
+              Clear
+            </Button>
+          </div>
         </section>
 
         {error ? (

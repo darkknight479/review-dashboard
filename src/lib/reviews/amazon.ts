@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
 import crypto from "node:crypto";
+import type { AnyNode } from "domhandler";
 import { normalizedReviewSchema, type FetchReviewsResult } from "./types";
 import type { ReviewProduct } from "../products";
 
@@ -50,7 +51,7 @@ function ratingFromText(value: string) {
   return match ? Number(match[1]) : null;
 }
 
-function textFromFirst(item: cheerio.Cheerio<unknown>, selectors: string[]) {
+function textFromFirst(item: cheerio.Cheerio<AnyNode>, selectors: string[]) {
   for (const selector of selectors) {
     const value = compactText(item.find(selector).first().text());
 

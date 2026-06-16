@@ -106,7 +106,40 @@ export type ReviewListItem = {
   fetched_at: string;
 };
 
-export async function getLatestReviews(limit = 20) {
+export type ReviewFilters = {
+  limit?: number;
+  minRating?: number;
+  source?: string;
+  search?: string;
+};
+
+export async function getLatestReviews(filters: ReviewFilters = {}) {
+  const values: unknown[] = [];
+  const where: string[] = [];
+  const limit = filters.limit ?? 20;
+
+  if (filters.minRating !== undefined) {
+    values.push(filters.minRating);
+    where.push(`reviews.rating >= $${values.length}`);
+  }
+
+  if (filters.source) {
+    values.push(filters.source);
+    where.push(`reviews.source = $${values.length}`);
+  }
+
+  if (filters.search) {
+    values.push(`%${filters.search}%`);
+    where.push(`(
+      reviews.title ILIKE $${values.length}
+      OR reviews.body ILIKE $${values.length}
+      OR reviews.author ILIKE $${values.length}
+      OR products.name ILIKE $${values.length}
+    )`);
+  }
+
+  values.push(limit);
+
   const result = await query<ReviewListItem>(
     `
       SELECT
@@ -123,10 +156,11 @@ export async function getLatestReviews(limit = 20) {
         reviews.fetched_at::text
       FROM reviews
       JOIN products ON products.id = reviews.product_id
+      ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
       ORDER BY reviews.review_date DESC, reviews.id DESC
-      LIMIT $1
+      LIMIT $${values.length}
     `,
-    [limit],
+    values,
   );
 
   return result.rows;
