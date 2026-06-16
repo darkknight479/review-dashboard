@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: review_dash
+      POSTGRES_USER: review_dash
+      POSTGRES_PASSWORD: review_dash
+    ports:
+      - "5432:5432"
+    volumes:
+      - review_dash_postgres:/var/lib/postgresql/data
+
+volumes:
+  review_dash_postgres:

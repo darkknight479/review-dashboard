@@ -1,4 +1,4 @@
-import { Pool } from "pg";
+import { Pool, type QueryResultRow } from "pg";
 
 declare global {
   var reviewDashPool: Pool | undefined;
@@ -26,6 +26,9 @@ export function getPool() {
   return globalThis.reviewDashPool;
 }
 
-export async function query<T>(text: string, values: unknown[] = []) {
+export async function query<T extends QueryResultRow>(
+  text: string,
+  values: unknown[] = [],
+) {
   return getPool().query<T>(text, values);
 }

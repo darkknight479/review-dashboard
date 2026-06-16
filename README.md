@@ -1,36 +1,98 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AliveCor Review Dash
 
-## Getting Started
+A small internal review dashboard for recent AliveCor/KardiaMobile store reviews.
 
-First, run the development server:
+The app keeps fetching/storage separate from display:
+
+- `npm run reviews:sync` fetches recent reviews and stores them in PostgreSQL.
+- `GET /api/reviews?limit=20` returns the latest stored reviews from the database.
+- The dashboard reads from that REST API and never scrapes upstream pages on page load.
+
+## Stack
+
+- Next.js App Router
+- PostgreSQL
+- REST API routes
+- Tailwind CSS
+- shadcn/ui-style components
+
+## Step-by-step setup
+
+1. Install dependencies:
+
+```bash
+npm install
+```
+
+2. Start PostgreSQL:
+
+```bash
+docker compose up -d
+```
+
+3. Create `.env` from the sample:
+
+```bash
+copy .env.example .env
+```
+
+4. Create the database tables:
+
+```bash
+npm run db:init
+```
+
+5. Fetch and store reviews:
+
+```bash
+npm run reviews:sync
+```
+
+Use `npm run reviews:sync -- --force` to bypass the freshness window.
+
+6. Start the dashboard:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## API
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### `GET /api/reviews`
 
-## Learn More
+Returns the latest stored reviews, newest first.
 
-To learn more about Next.js, take a look at the following resources:
+Query params:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `limit`: optional, defaults to `20`, max `50`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### `POST /api/sync`
 
-## Deploy on Vercel
+Runs the same ingestion flow as `npm run reviews:sync`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Optional JSON body:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```json
+{
+  "force": true
+}
+```
+
+## Deduplication and failure handling
+
+- Reviews are deduped with a unique `(source, source_review_id)` database constraint.
+- Products are deduped with a unique `(source, source_product_id)` database constraint.
+- Recently synced products are skipped for `SYNC_FRESHNESS_MINUTES` unless `--force` is used.
+- Fetches use a timeout via `FETCH_TIMEOUT_MS`.
+- Malformed reviews are skipped with warnings instead of stopping the whole run.
+- Store failures are recorded in `sync_runs`; one failed product does not block the others.
+
+## Commit plan used
+
+1. `Scaffold Next.js app`
+2. `Add review ingestion pipeline`
+3. `Expose review REST API`
+4. `Build reviews dashboard UI`
+5. `Document setup and operations`
